@@ -72,7 +72,7 @@ JSON aplicado pelo `deploy` como Secret Kubernetes:
 Injetados no Secret Kubernetes pelo job `inject-sendgrid` do workflow `deploy` (após o reusable):
 
 - Org secrets: `SENDGRID_API_KEY`, `EMAIL_FROM_EMAIL` (remetente verificado no SendGrid)
-- Org var opcional: `EMAIL_FROM_NAME` (padrão `FIAP X`)
+- `Email__FromName` fixo `FIAP X` no job `inject-sendgrid`
 - Também: `SERVICE_AUTH_KEY`, `DD_API_KEY` (reusable de `deploy`)
 
 Sem `SENDGRID_API_KEY` / `EMAIL_FROM_EMAIL` o job `inject-sendgrid` falha e o envio real não sobe.

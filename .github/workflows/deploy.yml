@@ -65,7 +65,6 @@ jobs:
         env:
           SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
           EMAIL_FROM_EMAIL: ${{ secrets.EMAIL_FROM_EMAIL }}
-          EMAIL_FROM_NAME: ${{ vars.EMAIL_FROM_NAME }}
         run: |
           set -euo pipefail
 
@@ -81,15 +80,13 @@ jobs:
           echo "::add-mask::$SENDGRID_API_KEY"
           echo "::add-mask::$EMAIL_FROM_EMAIL"
 
-          from_name="${EMAIL_FROM_NAME:-FIAP X}"
           patch="$(jq -n \
             --arg key "$SENDGRID_API_KEY" \
             --arg email "$EMAIL_FROM_EMAIL" \
-            --arg name "$from_name" \
             '{stringData:{
               SendGrid__ApiKey:$key,
               Email__FromEmail:$email,
-              Email__FromName:$name
+              Email__FromName:"FIAP X"
             }}')"
 
           kubectl patch secret notificacao-service \
