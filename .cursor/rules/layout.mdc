@@ -1,0 +1,13 @@
+---
+description: Layout Clean Architecture do notificacao-service
+alwaysApply: true
+---
+
+# Layout (`notificacao-service`)
+
+- Clean Architecture: `Domain` ← `Application` ← `Infrastructure` / `Api`.
+- Controllers por audiência em `src/Api`: `Controllers/Business/` e `Controllers/SystemApi/` (serviço a serviço) quando existirem; namespace interno **`SystemApi`**, não `System`.
+- API = health (+ migrate quando houver EF); worker = consumers Pub/Sub (`Hosting:RunWorkers`), mesma imagem.
+- Testes em `tests/UnitTests` e `tests/IntegrationTests`; pastas espelham audiência quando houver testes de API.
+- Dependências de pacote com **versão exata** (sem `^` / `~`).
+- Sem comentários narrativos em C#.
