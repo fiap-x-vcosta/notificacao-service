@@ -6,8 +6,9 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <Include>[Domain]*,[Application]*,[Infrastructure]*,[Api]*</Include>
     <ExcludeByFile>**/Program.cs,**/ServiceCollectionExtensions.cs,**/WebApplicationExtensions.cs,**/Migrations/**/*.cs,**/AppDbContextFactory.cs</ExcludeByFile>
-    <Exclude>[*]*.Migrations.*</Exclude>
+    <Exclude>[*]*.Migrations.*,[Datadog.*]*</Exclude>
   </PropertyGroup>
 
   <ItemGroup>
