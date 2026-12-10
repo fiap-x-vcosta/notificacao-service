@@ -5,10 +5,12 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   deploy:
+    permissions:
+      contents: read
+      id-token: write
     uses: fiap-x-vcosta/actions/.github/workflows/deploy.yml@main
     with:
       image_name: notificacao-service
@@ -24,6 +26,9 @@ jobs:
     name: Injeta SendGrid no Secret k8s
     needs: deploy
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     env:
       K8S_NAMESPACE: fiap-x
     steps:
@@ -46,13 +51,13 @@ jobs:
           fi
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT_EMAIL }}
 
       - name: Setup gcloud
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2.2.1
         with:
           install_components: gke-gcloud-auth-plugin
 
