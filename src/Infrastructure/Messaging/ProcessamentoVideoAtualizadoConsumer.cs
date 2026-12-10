@@ -16,14 +16,14 @@ public sealed class ProcessamentoVideoAtualizadoConsumer(IServiceScopeFactory sc
         EventEnvelope<ProcessamentoVideoAtualizadoData> envelope,
         CancellationToken cancellationToken)
     {
-        var kind = envelope.Data.Status switch
+        var templateId = envelope.Data.Status switch
         {
-            ProcessamentoStatus.Sucesso => NotificacaoKind.Sucesso,
-            ProcessamentoStatus.Falha => NotificacaoKind.Falha,
-            _ => (NotificacaoKind?)null
+            ProcessamentoStatus.Sucesso => EmailTemplateId.VideoProcessamentoSucesso,
+            ProcessamentoStatus.Falha => EmailTemplateId.VideoProcessamentoFalha,
+            _ => (EmailTemplateId?)null
         };
 
-        if (kind is null)
+        if (templateId is null)
         {
             return;
         }
@@ -35,7 +35,7 @@ public sealed class ProcessamentoVideoAtualizadoConsumer(IServiceScopeFactory sc
                 envelope.EventId,
                 envelope.Data.VideoId,
                 envelope.Data.UserId,
-                kind.Value,
+                templateId.Value,
                 envelope.Data.Motivo),
             cancellationToken);
     }

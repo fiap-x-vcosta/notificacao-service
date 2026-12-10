@@ -6,8 +6,6 @@ public sealed class EmailOptions
 
     public const string ApiKeySectionName = "SendGrid";
 
-    public bool UseStub { get; set; }
-
     public string ApiKey { get; set; } = string.Empty;
 
     public string FromEmail { get; set; } = string.Empty;

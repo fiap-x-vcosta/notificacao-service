@@ -9,6 +9,7 @@ public sealed class StubEmailSenderTests
     {
         // Arrange
         var sender = new StubEmailSender();
+        var before = DateTimeOffset.UtcNow;
 
         // Act
         await sender.SendAsync("user@example.com", "assunto", "corpo");
@@ -18,5 +19,6 @@ public sealed class StubEmailSenderTests
         Assert.Equal("user@example.com", sent.ToEmail);
         Assert.Equal("assunto", sent.Subject);
         Assert.Equal("corpo", sent.Body);
+        Assert.True(sent.SentAt >= before);
     }
 }

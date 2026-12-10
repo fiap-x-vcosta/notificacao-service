@@ -67,7 +67,7 @@ public sealed class ConsumerTests
                     c.EventId == envelope.EventId
                     && c.VideoId == envelope.Data.VideoId
                     && c.UserId == envelope.Data.UserId
-                    && c.Kind == NotificacaoKind.Falha
+                    && c.TemplateId == EmailTemplateId.VideoUploadFalha
                     && c.Motivo == "arquivo inválido"),
                 It.IsAny<CancellationToken>()),
             Times.Once);
@@ -92,9 +92,9 @@ public sealed class ConsumerTests
     }
 
     [Theory]
-    [InlineData(ProcessamentoStatus.Sucesso, NotificacaoKind.Sucesso)]
-    [InlineData(ProcessamentoStatus.Falha, NotificacaoKind.Falha)]
-    public async Task Processamento_SucessoOuFalha_EnviaComando(ProcessamentoStatus status, NotificacaoKind kind)
+    [InlineData(ProcessamentoStatus.Sucesso, EmailTemplateId.VideoProcessamentoSucesso)]
+    [InlineData(ProcessamentoStatus.Falha, EmailTemplateId.VideoProcessamentoFalha)]
+    public async Task Processamento_SucessoOuFalha_EnviaComando(ProcessamentoStatus status, EmailTemplateId templateId)
     {
         // Arrange
         var consumer = new ProcessamentoVideoAtualizadoConsumer(
@@ -108,7 +108,7 @@ public sealed class ConsumerTests
         Assert.Equal(EventTypes.ProcessamentoVideoAtualizado, consumer.EventType);
         _mediator.Verify(
             m => m.Send(
-                It.Is<EnviarNotificacaoCommand>(c => c.EventId == envelope.EventId && c.Kind == kind),
+                It.Is<EnviarNotificacaoCommand>(c => c.EventId == envelope.EventId && c.TemplateId == templateId),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }

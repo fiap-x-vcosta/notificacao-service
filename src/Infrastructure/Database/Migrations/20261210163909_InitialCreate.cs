@@ -17,12 +17,8 @@ namespace Infrastructure.Database.Migrations
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     EventId = table.Column<Guid>(type: "uuid", nullable: false),
-                    VideoId = table.Column<Guid>(type: "uuid", nullable: false),
                     UserId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Kind = table.Column<short>(type: "smallint", nullable: false),
-                    Motivo = table.Column<string>(type: "text", nullable: true),
-                    ToEmail = table.Column<string>(type: "character varying(320)", maxLength: 320, nullable: false),
-                    NomeOriginal = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true),
+                    TemplateId = table.Column<short>(type: "smallint", nullable: false),
                     Status = table.Column<short>(type: "smallint", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     SentAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),

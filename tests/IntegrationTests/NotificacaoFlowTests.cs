@@ -59,6 +59,8 @@ public sealed class NotificacaoFlowTests(CustomWebApplicationFactory factory)
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var outbox = await db.EmailOutboxMessages.SingleAsync(e => e.EventId == envelope.EventId);
         Assert.Equal(EmailOutboxStatus.Sent, outbox.Status);
+        Assert.Equal(EmailTemplateId.VideoProcessamentoSucesso, outbox.TemplateId);
+        Assert.Equal(userId, outbox.UserId);
         Assert.NotNull(outbox.SentAt);
         Assert.True(await db.InboxMessages.AnyAsync(i => i.EventId == envelope.EventId));
     }
@@ -86,9 +88,15 @@ public sealed class NotificacaoFlowTests(CustomWebApplicationFactory factory)
 
         // Assert
         var sent = Assert.Single(stub.Sent, s => s.ToEmail == email);
-        Assert.Equal("Falha no processamento do vídeo", sent.Subject);
+        Assert.Equal("Falha no envio do vídeo", sent.Subject);
         Assert.Contains("formato não suportado", sent.Body);
         Assert.DoesNotContain(videoId.ToString(), sent.Body);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var outbox = await db.EmailOutboxMessages.SingleAsync(e => e.EventId == envelope.EventId);
+        Assert.Equal(EmailTemplateId.VideoUploadFalha, outbox.TemplateId);
+        Assert.Equal(EmailOutboxStatus.Sent, outbox.Status);
     }
 
     [Fact]

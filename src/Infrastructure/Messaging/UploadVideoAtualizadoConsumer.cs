@@ -28,7 +28,7 @@ public sealed class UploadVideoAtualizadoConsumer(IServiceScopeFactory scopeFact
                 envelope.EventId,
                 envelope.Data.VideoId,
                 envelope.Data.UserId,
-                NotificacaoKind.Falha,
+                EmailTemplateId.VideoUploadFalha,
                 envelope.Data.Motivo),
             cancellationToken);
     }

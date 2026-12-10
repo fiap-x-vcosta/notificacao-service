@@ -42,7 +42,7 @@ public sealed class RepositoriesTests
         var unitOfWork = new UnitOfWork(db);
         var eventId = Guid.NewGuid();
         var message = EmailOutboxMessage.Create(
-            eventId, Guid.NewGuid(), Guid.NewGuid(), NotificacaoKind.Sucesso, null, "user@example.com", "aula.mp4");
+            eventId, Guid.NewGuid(), EmailTemplateId.VideoProcessamentoSucesso);
 
         // Act
         var missing = await repository.GetByEventIdAsync(eventId);
@@ -55,5 +55,6 @@ public sealed class RepositoriesTests
         Assert.NotNull(found);
         Assert.Equal(message.Id, found.Id);
         Assert.Equal(EmailOutboxStatus.Pending, found.Status);
+        Assert.Equal(EmailTemplateId.VideoProcessamentoSucesso, found.TemplateId);
     }
 }

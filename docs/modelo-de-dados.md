@@ -13,12 +13,8 @@ erDiagram
     EMAIL_OUTBOX {
         uuid id PK
         uuid event_id UK
-        uuid video_id
         uuid user_id
-        smallint kind
-        text motivo
-        varchar to_email
-        varchar nome_original
+        smallint template_id
         smallint status
         timestamptz created_at
         timestamptz sent_at
@@ -39,16 +35,15 @@ Regra: o registro é gravado **depois** do envio bem-sucedido, na mesma transaç
 
 - `id`: PK.
 - `event_id`: único; um e-mail por evento.
-- `video_id`, `user_id`: identificadores do evento (o `video_id` não aparece no corpo do e-mail).
-- `kind`: `1` = `Sucesso`, `2` = `Falha`.
-- `motivo`: motivo da falha (somente `Falha`); opcional.
-- `to_email`: destinatário resolvido via `autenticacao`; obrigatório (máx. 320).
-- `nome_original`: nome do arquivo obtido no `upload`; opcional (máx. 255).
+- `user_id`: usuário destinatário; o e-mail é resolvido via `autenticacao` a cada tentativa de envio e não é persistido.
+- `template_id`: template do e-mail — `1` = `VideoUploadFalha`, `2` = `VideoProcessamentoSucesso`, `3` = `VideoProcessamentoFalha`.
 - `status`: `1` = `Pending`, `2` = `Sent`, `3` = `Failed`.
 - `created_at`: criação do registro.
 - `sent_at`: instante do envio; só em `Sent`.
 - `last_error`: último erro de envio; só em `Failed`.
 
 Índices: único em `event_id`; `status`.
+
+O motivo, o nome do arquivo e o e-mail não são persistidos: o motivo vem do evento e o nome é obtido no `upload` (melhor esforço) em cada tentativa de envio.
 
 Transições: `Pending` → `Sent` | `Failed`; `Failed` → `Sent` em reentrega do evento.

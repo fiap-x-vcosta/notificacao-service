@@ -22,12 +22,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         emailOutbox.ToTable("email_outbox");
         emailOutbox.HasKey(e => e.Id);
         emailOutbox.Property(e => e.EventId).IsRequired();
-        emailOutbox.Property(e => e.VideoId).IsRequired();
         emailOutbox.Property(e => e.UserId).IsRequired();
-        emailOutbox.Property(e => e.Kind).HasConversion<short>().IsRequired();
-        emailOutbox.Property(e => e.Motivo);
-        emailOutbox.Property(e => e.ToEmail).HasMaxLength(EmailOutboxMessage.ToEmailMaxLength).IsRequired();
-        emailOutbox.Property(e => e.NomeOriginal).HasMaxLength(EmailOutboxMessage.NomeOriginalMaxLength);
+        emailOutbox.Property(e => e.TemplateId).HasConversion<short>().IsRequired();
         emailOutbox.Property(e => e.Status).HasConversion<short>().IsRequired();
         emailOutbox.Property(e => e.CreatedAt).IsRequired();
         emailOutbox.Property(e => e.SentAt);

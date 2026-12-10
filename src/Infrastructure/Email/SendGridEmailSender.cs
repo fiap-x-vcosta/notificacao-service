@@ -22,26 +22,39 @@ public sealed class SendGridEmailSender(HttpClient httpClient, IOptions<EmailOpt
             throw new InvalidOperationException("SendGrid:ApiKey e Email:FromEmail são obrigatórios.");
         }
 
-        var payload = new
-        {
-            personalizations = new[] { new { to = new[] { new { email = toEmail } } } },
-            from = new { email = settings.FromEmail, name = settings.FromName },
-            subject,
-            content = new[] { new { type = "text/plain", value = body } }
-        };
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, SendEndpoint)
-        {
-            Content = JsonContent.Create(payload)
-        };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
-
+        using var request = CreateRequest(settings, toEmail, subject, body);
         using var response = await httpClient.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
             throw new InvalidOperationException(
                 $"SendGrid HTTP {(int)response.StatusCode}: {responseBody}");
+        }
+    }
+
+    private static HttpRequestMessage CreateRequest(
+        EmailOptions settings,
+        string toEmail,
+        string subject,
+        string body)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, SendEndpoint);
+        try
+        {
+            request.Content = JsonContent.Create(new
+            {
+                personalizations = new[] { new { to = new[] { new { email = toEmail } } } },
+                from = new { email = settings.FromEmail, name = settings.FromName },
+                subject,
+                content = new[] { new { type = "text/plain", value = body } }
+            });
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
+            return request;
+        }
+        catch
+        {
+            request.Dispose();
+            throw;
         }
     }
 }

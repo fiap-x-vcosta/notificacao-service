@@ -7,10 +7,10 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs) — [ADR 005](
 ## Escopo
 
 - Consome `upload-video-atualizado` (somente `resultado=falha`) e `processamento-video-atualizado` (somente `status=sucesso` \| `falha`); `iniciado` e `cancelado` são ignorados
-- Resolve o e-mail via `autenticacao` (`GET /system/autenticacao/usuarios/{userId}/email`, header `X-Service-Key`)
-- Enriquece o nome do arquivo via `upload` (`GET /system/upload/videos/{videoId}`, header `X-Service-Key`); se indisponível, envia sem o nome
-- Templates em português: sucesso (concluído + nome, quando disponível) e falha (com motivo); o `videoId` nunca aparece no corpo
-- Inbox por `eventId` gravado **após** o envio bem-sucedido + `email_outbox` (`Pending` → `Sent` \| `Failed`, `eventId` único)
+- Resolve o e-mail via `autenticacao` (`GET /system/autenticacao/usuarios/{userId}/email`, header `X-Service-Key`) a cada tentativa de envio; não é persistido
+- Enriquece o nome do arquivo via `upload` (`GET /system/upload/videos/{videoId}`, header `X-Service-Key`) a cada tentativa; se indisponível, envia sem o nome; não é persistido
+- Templates em português por `EmailTemplateId` (`VideoUploadFalha`, `VideoProcessamentoSucesso`, `VideoProcessamentoFalha`); falhas incluem o motivo do evento; o `videoId` nunca aparece no corpo
+- Inbox por `eventId` gravado **após** o envio bem-sucedido + `email_outbox` genérico (`eventId`, `userId`, `templateId`, status; `Pending` → `Sent` \| `Failed`, `eventId` único)
 - Falha de envio ou e-mail não resolvido: exceção, mensagem sofre nack e é reentregue
 - Envio por **SendGrid** (`POST https://api.sendgrid.com/v3/mail/send`) ou `StubEmailSender` (sem HTTP) quando `Email:UseStub=true`
 - Persistência em **PostgreSQL** / Cloud SQL; migrations aplicadas na subida (`Hosting:MigrateOnStartup`)

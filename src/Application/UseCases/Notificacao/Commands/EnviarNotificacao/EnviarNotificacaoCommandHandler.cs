@@ -36,11 +36,20 @@ public sealed class EnviarNotificacaoCommandHandler(
             return;
         }
 
-        var content = EmailTemplate.Build(outbox.Kind, outbox.NomeOriginal, outbox.Motivo);
+        var email = await autenticacaoClient.ObterEmailAsync(outbox.UserId, cancellationToken);
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            throw new DomainNotFoundException("E-mail do usuário não encontrado.");
+        }
+
+        var nomeOriginal = await TryObterNomeOriginalAsync(request.VideoId, cancellationToken);
+        var content = EmailTemplateCatalog.Render(
+            outbox.TemplateId,
+            new EmailRenderModel(nomeOriginal, request.Motivo));
 
         try
         {
-            await emailSender.SendAsync(outbox.ToEmail, content.Subject, content.Body, cancellationToken);
+            await emailSender.SendAsync(email.Trim(), content.Subject, content.Body, cancellationToken);
         }
         catch (Exception ex)
         {
@@ -58,22 +67,7 @@ public sealed class EnviarNotificacaoCommandHandler(
         EnviarNotificacaoCommand request,
         CancellationToken cancellationToken)
     {
-        var email = await autenticacaoClient.ObterEmailAsync(request.UserId, cancellationToken);
-        if (string.IsNullOrWhiteSpace(email))
-        {
-            throw new DomainNotFoundException("E-mail do usuário não encontrado.");
-        }
-
-        var nomeOriginal = await TryObterNomeOriginalAsync(request.VideoId, cancellationToken);
-
-        var outbox = EmailOutboxMessage.Create(
-            request.EventId,
-            request.VideoId,
-            request.UserId,
-            request.Kind,
-            request.Motivo,
-            email,
-            nomeOriginal);
+        var outbox = EmailOutboxMessage.Create(request.EventId, request.UserId, request.TemplateId);
 
         await emailOutbox.AddAsync(outbox, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

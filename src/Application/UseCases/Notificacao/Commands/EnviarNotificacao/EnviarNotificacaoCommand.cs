@@ -7,5 +7,5 @@ public sealed record EnviarNotificacaoCommand(
     Guid EventId,
     Guid VideoId,
     Guid UserId,
-    NotificacaoKind Kind,
+    EmailTemplateId TemplateId,
     string? Motivo) : IRequest;

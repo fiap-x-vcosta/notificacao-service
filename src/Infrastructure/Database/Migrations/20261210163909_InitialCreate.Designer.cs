@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Infrastructure.Database.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261210162437_InitialCreate")]
+    [Migration("20261210163909_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -37,18 +37,8 @@ namespace Infrastructure.Database.Migrations
                     b.Property<Guid>("EventId")
                         .HasColumnType("uuid");
 
-                    b.Property<short>("Kind")
-                        .HasColumnType("smallint");
-
                     b.Property<string>("LastError")
                         .HasColumnType("text");
-
-                    b.Property<string>("Motivo")
-                        .HasColumnType("text");
-
-                    b.Property<string>("NomeOriginal")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)");
 
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("timestamp with time zone");
@@ -56,15 +46,10 @@ namespace Infrastructure.Database.Migrations
                     b.Property<short>("Status")
                         .HasColumnType("smallint");
 
-                    b.Property<string>("ToEmail")
-                        .IsRequired()
-                        .HasMaxLength(320)
-                        .HasColumnType("character varying(320)");
+                    b.Property<short>("TemplateId")
+                        .HasColumnType("smallint");
 
                     b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("VideoId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");

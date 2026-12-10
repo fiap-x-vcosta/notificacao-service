@@ -30,9 +30,9 @@ public sealed class EnviarNotificacaoCommandHandlerTests
             NullLogger<EnviarNotificacaoCommandHandler>.Instance);
 
     private static EnviarNotificacaoCommand CreateCommand(
-        NotificacaoKind kind = NotificacaoKind.Sucesso,
+        EmailTemplateId templateId = EmailTemplateId.VideoProcessamentoSucesso,
         string? motivo = null) =>
-        new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), kind, motivo);
+        new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), templateId, motivo);
 
     [Fact]
     public async Task Handle_InboxJaExiste_NaoFazNada()
@@ -79,8 +79,8 @@ public sealed class EnviarNotificacaoCommandHandlerTests
         // Assert
         Assert.NotNull(saved);
         Assert.Equal(EmailOutboxStatus.Sent, saved.Status);
-        Assert.Equal("aula.mp4", saved.NomeOriginal);
-        Assert.Equal("user@example.com", saved.ToEmail);
+        Assert.Equal(command.UserId, saved.UserId);
+        Assert.Equal(EmailTemplateId.VideoProcessamentoSucesso, saved.TemplateId);
         Assert.NotNull(inboxSaved);
         Assert.Equal(command.EventId, inboxSaved.EventId);
         _sender.Verify(
@@ -97,7 +97,7 @@ public sealed class EnviarNotificacaoCommandHandlerTests
     public async Task Handle_FalhaComMotivo_EnviaMotivoSemVideoId()
     {
         // Arrange
-        var command = CreateCommand(NotificacaoKind.Falha, "codec inválido");
+        var command = CreateCommand(EmailTemplateId.VideoProcessamentoFalha, "codec inválido");
         _autenticacao.Setup(a => a.ObterEmailAsync(command.UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync("user@example.com");
         _upload.Setup(u => u.ObterVideoAsync(command.VideoId, It.IsAny<CancellationToken>()))
@@ -135,11 +135,13 @@ public sealed class EnviarNotificacaoCommandHandlerTests
 
         // Assert
         Assert.NotNull(saved);
-        Assert.Null(saved.NomeOriginal);
         Assert.Equal(EmailOutboxStatus.Sent, saved.Status);
         _sender.Verify(
             s => s.SendAsync(
-                "user@example.com", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+                "user@example.com",
+                "Processamento do vídeo concluído",
+                It.Is<string>(b => !b.Contains('"')),
+                It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -175,7 +177,7 @@ public sealed class EnviarNotificacaoCommandHandlerTests
             s => s.SendAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never);
-        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -207,8 +209,7 @@ public sealed class EnviarNotificacaoCommandHandlerTests
     {
         // Arrange
         var command = CreateCommand();
-        var existing = EmailOutboxMessage.Create(
-            command.EventId, command.VideoId, command.UserId, command.Kind, null, "user@example.com", null);
+        var existing = EmailOutboxMessage.Create(command.EventId, command.UserId, command.TemplateId);
         existing.MarkSent();
         _outbox.Setup(o => o.GetByEventIdAsync(command.EventId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(existing);
@@ -231,15 +232,18 @@ public sealed class EnviarNotificacaoCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_OutboxFailedExistente_ReenviaSemResolverEmail()
+    public async Task Handle_OutboxFailedExistente_ResolveEmailENomeEReenvia()
     {
         // Arrange
-        var command = CreateCommand();
-        var existing = EmailOutboxMessage.Create(
-            command.EventId, command.VideoId, command.UserId, command.Kind, null, "user@example.com", "aula.mp4");
+        var command = CreateCommand(EmailTemplateId.VideoUploadFalha, "formato inválido");
+        var existing = EmailOutboxMessage.Create(command.EventId, command.UserId, command.TemplateId);
         existing.MarkFailed("timeout");
         _outbox.Setup(o => o.GetByEventIdAsync(command.EventId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(existing);
+        _autenticacao.Setup(a => a.ObterEmailAsync(command.UserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("user@example.com");
+        _upload.Setup(u => u.ObterVideoAsync(command.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new VideoMetadata("aula.mp4"));
 
         // Act
         await CreateHandler().Handle(command, CancellationToken.None);
@@ -247,11 +251,14 @@ public sealed class EnviarNotificacaoCommandHandlerTests
         // Assert
         Assert.Equal(EmailOutboxStatus.Sent, existing.Status);
         _autenticacao.Verify(
-            a => a.ObterEmailAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+            a => a.ObterEmailAsync(command.UserId, It.IsAny<CancellationToken>()),
+            Times.Once);
         _sender.Verify(
             s => s.SendAsync(
-                "user@example.com", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+                "user@example.com",
+                "Falha no envio do vídeo",
+                It.Is<string>(b => b.Contains("aula.mp4") && b.Contains("formato inválido")),
+                It.IsAny<CancellationToken>()),
             Times.Once);
     }
 }

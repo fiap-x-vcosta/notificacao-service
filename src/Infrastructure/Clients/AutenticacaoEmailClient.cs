@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using Application.Abstractions.Clients;
-using BuildingBlocks.Http.Auth;
 using Microsoft.Extensions.Configuration;
 
 namespace Infrastructure.Clients;

@@ -37,7 +37,6 @@ public static class ServiceCollectionExtensions
         services.Configure<EmailOptions>(options =>
         {
             configuration.GetSection(EmailOptions.SectionName).Bind(options);
-            options.UseStub = useStubEmail;
             options.ApiKey = configuration[$"{EmailOptions.ApiKeySectionName}:ApiKey"] ?? options.ApiKey;
         });
 
