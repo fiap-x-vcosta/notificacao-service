@@ -1,5 +1,7 @@
 using Api.Extensions;
 using BuildingBlocks.Http.Logging;
+using Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 using Serilog;
 using Serilog.Formatting.Compact;
 
@@ -22,7 +24,18 @@ try
     var app = builder.Build();
     app.UseApiConfiguration();
 
-    app.MapGet("/notificacao/health", () => Results.Ok("OK"));
+    if (builder.Configuration.GetValue("Hosting:MigrateOnStartup", true))
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.MigrateAsync();
+    }
+
+    app.MapGet("/notificacao/health", async (AppDbContext appDbContext) =>
+    {
+        var isDbOk = await appDbContext.Database.CanConnectAsync();
+        return isDbOk ? Results.Text("OK") : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    });
 
     await app.RunAsync();
 }

@@ -14,12 +14,12 @@ Serviço de notificação por e-mail (SendGrid) do sistema FIAP X. Org [`fiap-x-
 
 | Peça | Papel |
 |------|--------|
-| `src/Domain` | Exceptions; Inbox / EmailOutbox (Parte 3) |
+| `src/Domain` | `InboxMessage`, `EmailOutboxMessage`, exceptions |
 | `src/Application` | UseCases MediatR + ports |
-| `src/Infrastructure` | EF Core, SendGrid, Pub/Sub consumers, HttpClients (quando existir) |
+| `src/Infrastructure` | EF Core, SendGrid / stub, Pub/Sub consumers, HttpClients |
 | `src/Api` | Health, Swagger; Controllers `Business/` + `SystemApi/` quando existirem |
 | `tests/UnitTests` | Unitários (gate Coverlet 80% line/branch por assembly) |
-| `tests/IntegrationTests` | HTTP (+ Testcontainers quando a persistência existir) |
+| `tests/IntegrationTests` | HTTP + Testcontainers Postgres |
 | `docs/modelo-de-dados.md` | ER (inbox/outbox de e-mail) |
 | `terraform/` | Cloud SQL + Pub/Sub sub/DLQ + SM (Parte 4) |
 | `k8s/` | API + worker, ClusterIP, WI; sem HTTPRoute público (Parte 4) |
@@ -38,7 +38,7 @@ dotnet test tests/UnitTests/UnitTests.csproj -c Release \
  /p:CollectCoverage=true \
  /p:CoverletOutputFormat=cobertura \
  /p:Include=[Domain]*%2c[Application]*%2c[Infrastructure]*%2c[Api]* \
- /p:ExcludeByFile=**/Program.cs%2c**/ServiceCollectionExtensions.cs%2c**/WebApplicationExtensions.cs%2c**/Migrations/**/*.cs \
+ /p:ExcludeByFile=**/Program.cs%2c**/ServiceCollectionExtensions.cs%2c**/WebApplicationExtensions.cs%2c**/Migrations/**/*.cs%2c**/AppDbContextFactory.cs \
  /p:Threshold=80 \
  /p:ThresholdType=line%2Cbranch \
  /p:ThresholdStat=minimum

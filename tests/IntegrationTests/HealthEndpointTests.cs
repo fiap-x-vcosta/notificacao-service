@@ -1,28 +1,22 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
+using IntegrationTests.Infrastructure;
 
 namespace IntegrationTests;
 
-public sealed class HealthEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+[Collection(nameof(IntegrationFixture))]
+public sealed class HealthEndpointTests(CustomWebApplicationFactory factory)
 {
-    private readonly WebApplicationFactory<Program> _factory;
-
-    public HealthEndpointTests(WebApplicationFactory<Program> factory)
-    {
-        _factory = factory;
-    }
-
     [Fact]
-    public async Task Health_RetornaOk()
+    public async Task Health_ComDatabase_ReturnsOk()
     {
         // Arrange
-        var client = _factory.CreateClient();
+        var client = factory.CreateClient();
 
         // Act
         var response = await client.GetAsync("/notificacao/health");
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("\"OK\"", await response.Content.ReadAsStringAsync());
+        Assert.Equal("OK", await response.Content.ReadAsStringAsync());
     }
 }
