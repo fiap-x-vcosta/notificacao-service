@@ -6,33 +6,46 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs) — [ADR 005](
 
 ## Escopo
 
-- Consome `upload-video-atualizado` (`resultado=falha`) e `processamento-video-atualizado` (`sucesso` \| `falha`)
-- Resolve e-mail via `autenticacao`/`userId`; enriquece metadados via SystemApi do `upload`
-- Templates de sucesso e falha (com motivo); **sem** e-mail em cancelamento
-- Inbox idempotente por `eventId` + outbox de e-mail
-- Persistência em **PostgreSQL** / Cloud SQL
+- Consome `upload-video-atualizado` (somente `resultado=falha`) e `processamento-video-atualizado` (somente `status=sucesso` \| `falha`); `iniciado` e `cancelado` são ignorados
+- Resolve o e-mail via `autenticacao` (`GET /system/autenticacao/usuarios/{userId}/email`, header `X-Service-Key`)
+- Enriquece o nome do arquivo via `upload` (`GET /system/upload/videos/{videoId}`, header `X-Service-Key`); se indisponível, envia sem o nome
+- Templates em português: sucesso (concluído + nome, quando disponível) e falha (com motivo); o `videoId` nunca aparece no corpo
+- Inbox por `eventId` gravado **após** o envio bem-sucedido + `email_outbox` (`Pending` → `Sent` \| `Failed`, `eventId` único)
+- Falha de envio ou e-mail não resolvido: exceção, mensagem sofre nack e é reentregue
+- Envio por **SendGrid** (`POST https://api.sendgrid.com/v3/mail/send`) ou `StubEmailSender` (sem HTTP) quando `Email:UseStub=true`
+- Persistência em **PostgreSQL** / Cloud SQL; migrations aplicadas na subida (`Hosting:MigrateOnStartup`)
 - **Sem smoke próprio** — smoke via orquestração e2e
 - **Sem HTTPRoute público** — ClusterIP interno
 
-## Endpoints (esqueleto)
+## Endpoints
 
 | Método | Path | Auth |
 |--------|------|------|
-| `GET` | `/notificacao/health` | anônimo |
+| `GET` | `/notificacao/health` | anônimo (`200 OK` com banco; `503` sem) |
 
-Consumers Pub/Sub e adapters SendGrid entram nas próximas partes.
+## Configuração
+
+- `ConnectionStrings:DefaultConnection`
+- `ServiceAuth:Key`: chave enviada em `X-Service-Key` às SystemApis
+- `Autenticacao:BaseUrl`, `Upload:BaseUrl`
+- `Email:UseStub`: `true` em Development e Testing; `false` usa SendGrid
+- `SendGrid:ApiKey`, `Email:FromEmail`, `Email:FromName`
+- `PubSub:ProjectId`, `PubSub:UseInMemory` (sempre em memória em Testing)
+- `Hosting:RunWorkers`, `Hosting:MigrateOnStartup`
+- `Hosting:UploadSubscriptionId` (padrão `notificacao-upload-video-atualizado`)
+- `Hosting:ProcessamentoSubscriptionId` (padrão `notificacao-processamento-video-atualizado`)
 
 ## Layout
 
 | Peça | Papel |
 |------|--------|
-| `src/Domain` | Exceptions (+ Inbox/EmailOutbox na Parte 3) |
-| `src/Application` | Ports / casos de uso |
-| `src/Infrastructure` | DI e adapters |
+| `src/Domain` | `InboxMessage`, `EmailOutboxMessage`, exceptions |
+| `src/Application` | `EnviarNotificacao` (MediatR), ports, templates, options |
+| `src/Infrastructure` | EF Core, consumers Pub/Sub, clients HTTP, SendGrid/stub |
 | `src/Api` | Health, Swagger; Controllers quando existirem |
 | `docs/modelo-de-dados.md` | ER do serviço |
 | `tests/UnitTests` | Gate Coverlet ≥ 80% line/branch |
-| `tests/IntegrationTests` | HTTP |
+| `tests/IntegrationTests` | HTTP + Testcontainers Postgres |
 | `terraform/` | Stub (recursos na Parte 4) |
 | `.github/workflows/` | CI dotnet + terraform |
 

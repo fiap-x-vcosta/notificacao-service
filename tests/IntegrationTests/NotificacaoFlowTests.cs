@@ -1,0 +1,111 @@
+using BuildingBlocks.Events;
+using Domain.Enums;
+using Infrastructure.Database;
+using Infrastructure.Email;
+using Infrastructure.Messaging;
+using IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace IntegrationTests;
+
+[Collection(nameof(IntegrationFixture))]
+public sealed class NotificacaoFlowTests(CustomWebApplicationFactory factory)
+{
+    private static EventEnvelope<T> Envelope<T>(T data, string type) =>
+        new()
+        {
+            EventId = Guid.NewGuid(),
+            Type = type,
+            Version = 1,
+            OccurredAt = DateTimeOffset.UtcNow,
+            Data = data
+        };
+
+    private (Guid UserId, Guid VideoId, string Email) SeedUsuario(string email, string? nome)
+    {
+        var userId = Guid.NewGuid();
+        var videoId = Guid.NewGuid();
+        factory.Autenticacao.Emails[userId] = email;
+        if (nome is not null)
+        {
+            factory.Upload.Nomes[videoId] = nome;
+        }
+
+        return (userId, videoId, email);
+    }
+
+    [Fact]
+    public async Task ProcessamentoSucesso_EnviaEmailRegistraOutboxEInboxEIgnoraReentrega()
+    {
+        // Arrange
+        var (userId, videoId, email) = SeedUsuario($"{Guid.NewGuid():N}@example.com", "aula.mp4");
+        var consumer = new ProcessamentoVideoAtualizadoConsumer(factory.Services.GetRequiredService<IServiceScopeFactory>());
+        var envelope = Envelope(
+            new ProcessamentoVideoAtualizadoData { VideoId = videoId, UserId = userId, Status = ProcessamentoStatus.Sucesso },
+            EventTypes.ProcessamentoVideoAtualizado);
+        var stub = factory.Services.GetRequiredService<StubEmailSender>();
+
+        // Act
+        await consumer.HandleAsync(envelope, CancellationToken.None);
+        await consumer.HandleAsync(envelope, CancellationToken.None);
+
+        // Assert
+        var sent = Assert.Single(stub.Sent, s => s.ToEmail == email);
+        Assert.Contains("aula.mp4", sent.Body);
+        Assert.DoesNotContain(videoId.ToString(), sent.Body);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var outbox = await db.EmailOutboxMessages.SingleAsync(e => e.EventId == envelope.EventId);
+        Assert.Equal(EmailOutboxStatus.Sent, outbox.Status);
+        Assert.NotNull(outbox.SentAt);
+        Assert.True(await db.InboxMessages.AnyAsync(i => i.EventId == envelope.EventId));
+    }
+
+    [Fact]
+    public async Task UploadFalha_EnviaEmailComMotivoSemNomeQuandoUploadNaoResponde()
+    {
+        // Arrange
+        var (userId, videoId, email) = SeedUsuario($"{Guid.NewGuid():N}@example.com", nome: null);
+        var consumer = new UploadVideoAtualizadoConsumer(factory.Services.GetRequiredService<IServiceScopeFactory>());
+        var envelope = Envelope(
+            new UploadVideoAtualizadoData
+            {
+                VideoId = videoId,
+                UserId = userId,
+                Etapa = UploadEtapa.Triagem,
+                Resultado = UploadResultado.Falha,
+                Motivo = "formato não suportado"
+            },
+            EventTypes.UploadVideoAtualizado);
+        var stub = factory.Services.GetRequiredService<StubEmailSender>();
+
+        // Act
+        await consumer.HandleAsync(envelope, CancellationToken.None);
+
+        // Assert
+        var sent = Assert.Single(stub.Sent, s => s.ToEmail == email);
+        Assert.Equal("Falha no processamento do vídeo", sent.Subject);
+        Assert.Contains("formato não suportado", sent.Body);
+        Assert.DoesNotContain(videoId.ToString(), sent.Body);
+    }
+
+    [Fact]
+    public async Task ProcessamentoCancelado_NaoEnviaEmail()
+    {
+        // Arrange
+        var (userId, videoId, email) = SeedUsuario($"{Guid.NewGuid():N}@example.com", "aula.mp4");
+        var consumer = new ProcessamentoVideoAtualizadoConsumer(factory.Services.GetRequiredService<IServiceScopeFactory>());
+        var envelope = Envelope(
+            new ProcessamentoVideoAtualizadoData { VideoId = videoId, UserId = userId, Status = ProcessamentoStatus.Cancelado },
+            EventTypes.ProcessamentoVideoAtualizado);
+        var stub = factory.Services.GetRequiredService<StubEmailSender>();
+
+        // Act
+        await consumer.HandleAsync(envelope, CancellationToken.None);
+
+        // Assert
+        Assert.DoesNotContain(stub.Sent, s => s.ToEmail == email);
+    }
+}
