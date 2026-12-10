@@ -1,0 +1,21 @@
+name: deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    uses: fiap-x-vcosta/actions/.github/workflows/deploy.yml@main
+    with:
+      image_name: notificacao-service
+      deployment_name: notificacao-service
+      smoke_url: http://notificacao-service.fiap-x.svc.cluster.local/notificacao/health
+      smoke_mode: in-cluster
+      app_config_sm_secret: notificacao-service-app-config
+    secrets:
+      DD_API_KEY: ${{ secrets.DD_API_KEY }}
+      SERVICE_AUTH_KEY: ${{ secrets.SERVICE_AUTH_KEY }}

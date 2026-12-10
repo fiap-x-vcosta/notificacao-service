@@ -1,0 +1,287 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notificacao-service
+  namespace: fiap-x
+  labels:
+    app: notificacao-service
+    tags.datadoghq.com/service: notificacao-service
+    tags.datadoghq.com/env: prod
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notificacao-service
+  template:
+    metadata:
+      labels:
+        app: notificacao-service
+        tags.datadoghq.com/service: notificacao-service
+        tags.datadoghq.com/env: prod
+    spec:
+      serviceAccountName: notificacao-service
+      initContainers:
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.25.4
+          restartPolicy: Always
+          args:
+            - "--private-ip"
+            - "--port=5432"
+            - "--health-check"
+            - "--http-address=0.0.0.0"
+            - "--http-port=9801"
+            - "$(CLOUD_SQL_CONNECTION_NAME)"
+          env:
+            - name: CLOUD_SQL_CONNECTION_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: notificacao-service
+                  key: CLOUD_SQL_CONNECTION_NAME
+          startupProbe:
+            httpGet:
+              path: /startup
+              port: 9801
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /liveness
+              port: 9801
+            periodSeconds: 10
+          securityContext:
+            runAsNonRoot: true
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+              ephemeral-storage: "64Mi"
+            limits:
+              memory: "256Mi"
+              ephemeral-storage: "128Mi"
+      containers:
+        - name: notificacao-service
+          image: ${IMAGE}
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: notificacao-service
+            - secretRef:
+                name: notificacao-service
+          env:
+            - name: DD_VERSION
+              value: "${DD_VERSION}"
+            - name: DD_SERVICE
+              value: "notificacao-service"
+            - name: Hosting__RunWorkers
+              value: "false"
+            - name: Hosting__MigrateOnStartup
+              value: "true"
+          startupProbe:
+            httpGet:
+              path: /notificacao/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /notificacao/health
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /notificacao/health
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+              ephemeral-storage: "64Mi"
+            limits:
+              memory: "512Mi"
+              ephemeral-storage: "128Mi"
+        - name: datadog-agent
+          image: gcr.io/datadoghq/agent:7.68.3
+          env:
+            - name: DD_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: notificacao-service
+                  key: DD_API_KEY
+            - name: DD_SITE
+              valueFrom:
+                configMapKeyRef:
+                  name: notificacao-service
+                  key: DD_SITE
+            - name: DD_APM_ENABLED
+              value: "true"
+            - name: DD_APM_NON_LOCAL_TRAFFIC
+              value: "false"
+            - name: DD_DOGSTATSD_NON_LOCAL_TRAFFIC
+              value: "false"
+            - name: DD_LOGS_ENABLED
+              value: "false"
+            - name: DD_PROCESS_AGENT_ENABLED
+              value: "false"
+            - name: DD_SYSTEM_PROBE_ENABLED
+              value: "false"
+            - name: DD_HOSTNAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: DD_CONTAINER_EXCLUDE
+              value: "name:.*"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+              ephemeral-storage: "128Mi"
+            limits:
+              memory: "512Mi"
+              ephemeral-storage: "256Mi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notificacao-worker
+  namespace: fiap-x
+  labels:
+    app: notificacao-worker
+    tags.datadoghq.com/service: notificacao-worker
+    tags.datadoghq.com/env: prod
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notificacao-worker
+  template:
+    metadata:
+      labels:
+        app: notificacao-worker
+        tags.datadoghq.com/service: notificacao-worker
+        tags.datadoghq.com/env: prod
+    spec:
+      serviceAccountName: notificacao-service
+      initContainers:
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.25.4
+          restartPolicy: Always
+          args:
+            - "--private-ip"
+            - "--port=5432"
+            - "--health-check"
+            - "--http-address=0.0.0.0"
+            - "--http-port=9801"
+            - "$(CLOUD_SQL_CONNECTION_NAME)"
+          env:
+            - name: CLOUD_SQL_CONNECTION_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: notificacao-service
+                  key: CLOUD_SQL_CONNECTION_NAME
+          startupProbe:
+            httpGet:
+              path: /startup
+              port: 9801
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /liveness
+              port: 9801
+            periodSeconds: 10
+          securityContext:
+            runAsNonRoot: true
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+              ephemeral-storage: "64Mi"
+            limits:
+              memory: "256Mi"
+              ephemeral-storage: "128Mi"
+      containers:
+        - name: notificacao-worker
+          image: ${IMAGE}
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: notificacao-service
+            - secretRef:
+                name: notificacao-service
+          env:
+            - name: DD_VERSION
+              value: "${DD_VERSION}"
+            - name: DD_SERVICE
+              value: "notificacao-worker"
+            - name: Hosting__RunWorkers
+              value: "true"
+            - name: Hosting__MigrateOnStartup
+              value: "false"
+          startupProbe:
+            httpGet:
+              path: /notificacao/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /notificacao/health
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /notificacao/health
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+              ephemeral-storage: "64Mi"
+            limits:
+              memory: "512Mi"
+              ephemeral-storage: "128Mi"
+        - name: datadog-agent
+          image: gcr.io/datadoghq/agent:7.68.3
+          env:
+            - name: DD_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: notificacao-service
+                  key: DD_API_KEY
+            - name: DD_SITE
+              valueFrom:
+                configMapKeyRef:
+                  name: notificacao-service
+                  key: DD_SITE
+            - name: DD_APM_ENABLED
+              value: "true"
+            - name: DD_APM_NON_LOCAL_TRAFFIC
+              value: "false"
+            - name: DD_DOGSTATSD_NON_LOCAL_TRAFFIC
+              value: "false"
+            - name: DD_LOGS_ENABLED
+              value: "false"
+            - name: DD_PROCESS_AGENT_ENABLED
+              value: "false"
+            - name: DD_SYSTEM_PROBE_ENABLED
+              value: "false"
+            - name: DD_HOSTNAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: DD_CONTAINER_EXCLUDE
+              value: "name:.*"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+              ephemeral-storage: "128Mi"
+            limits:
+              memory: "512Mi"
+              ephemeral-storage: "256Mi"
