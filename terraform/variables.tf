@@ -30,14 +30,16 @@ variable "pubsub_max_delivery_attempts" {
 
 variable "sendgrid_api_key" {
   type        = string
-  description = "API key do SendGrid gravada no Secret Manager."
+  description = "API key do SendGrid gravada no Secret Manager (vazia no plan/CI; obrigatória no apply real)."
   sensitive   = true
+  default     = ""
 }
 
 variable "email_from_email" {
   type        = string
-  description = "Endereço remetente verificado no SendGrid."
+  description = "Endereço remetente verificado no SendGrid (vazio no plan/CI; obrigatório no apply real)."
   sensitive   = true
+  default     = ""
 }
 
 variable "email_from_name" {

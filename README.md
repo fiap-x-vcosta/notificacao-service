@@ -74,7 +74,7 @@ JSON aplicado pelo `deploy` como Secret Kubernetes:
 
 ### Variáveis sensíveis do Terraform
 
-`tf-apply` exige valores para (sem default, nunca commitados):
+Defaults vazios permitem `plan`/CI. No **apply** real da demo, passe o remetente verificado e a API key (nunca no Git):
 
 - `sendgrid_api_key`
 - `email_from_email`
@@ -85,10 +85,10 @@ cd terraform
 terraform apply \
   -var="sendgrid_api_key=…" \
   -var="email_from_email=remetente@verificado.exemplo"
-# ou: arquivo terraform.tfvars local (ignorado pelo Git) / TF_VAR_sendgrid_api_key e TF_VAR_email_from_email
+# ou: terraform.tfvars local (ignorado pelo Git) / TF_VAR_sendgrid_api_key e TF_VAR_email_from_email
 ```
 
-`plan`, `apply` e `destroy` sem esses valores falham por variável obrigatória ausente.
+Sem esses valores o Secret Manager fica com chave/remetente vazios e o envio real falha até um apply (ou edição manual do JSON) com os valores corretos.
 
 ## Compose
 
