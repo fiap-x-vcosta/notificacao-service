@@ -64,7 +64,7 @@ jobs:
       - name: Patch Secret + restart
         env:
           SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
-          EMAIL_FROM_EMAIL: ${{ secrets.EMAIL_FROM_EMAIL }}
+          SENDGRID_EMAIL: ${{ secrets.SENDGRID_EMAIL }}
         run: |
           set -euo pipefail
 
@@ -72,17 +72,17 @@ jobs:
             echo "secret SENDGRID_API_KEY faltando (org/repo)" >&2
             exit 1
           fi
-          if [[ -z "${EMAIL_FROM_EMAIL}" ]]; then
-            echo "secret EMAIL_FROM_EMAIL faltando (org/repo)" >&2
+          if [[ -z "${SENDGRID_EMAIL}" ]]; then
+            echo "secret SENDGRID_EMAIL faltando (org/repo)" >&2
             exit 1
           fi
 
           echo "::add-mask::$SENDGRID_API_KEY"
-          echo "::add-mask::$EMAIL_FROM_EMAIL"
+          echo "::add-mask::$SENDGRID_EMAIL"
 
           patch="$(jq -n \
             --arg key "$SENDGRID_API_KEY" \
-            --arg email "$EMAIL_FROM_EMAIL" \
+            --arg email "$SENDGRID_EMAIL" \
             '{stringData:{
               SendGrid__ApiKey:$key,
               Email__FromEmail:$email,
