@@ -1,0 +1,14 @@
+---
+description: Escopo do microsserviço de notificação
+alwaysApply: true
+---
+
+# Restrições do projeto (`notificacao-service`)
+
+- Escopo: e-mail via SendGrid ([ADR 005](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/005-sendgrid.md)); consome `upload-video-atualizado` (falha) e `processamento-video-atualizado` (sucesso/falha); inbox/outbox de e-mail; resolve destinatário via `autenticacao`/`userId`; enriquece via SystemApi do `upload`; Cloud SQL.
+- Sem e-mail em cancelamento.
+- Sem smoke próprio — smoke via e2e.
+- Sem HTTPRoute público — ClusterIP; entrada externa só pelo `bff` (este serviço não atende o front).
+- Consome reusables de [`fiap-x-vcosta/actions`](https://github.com/fiap-x-vcosta/actions).
+- README autocontido na org [`fiap-x-vcosta`](https://github.com/fiap-x-vcosta): sem referências a pastas fora do Git da org.
+- Proibida a string que combina o produto com “videos” em camel/kebab/snake. Preferir `fiap-x`, `processamento`, `midia`, `frames`, `notificacao`.

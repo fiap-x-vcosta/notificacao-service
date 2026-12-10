@@ -1,0 +1,11 @@
+---
+description: Nunca assumir contexto; perguntar antes de decisões ambíguas
+alwaysApply: true
+---
+
+# Contexto e perguntas
+
+- Nunca assumir requisitos de templates SendGrid, inbox/outbox de e-mail, filtros de evento, contratos HTTP internos ou trade-offs de Cloud SQL quando estiverem ambíguos.
+- Antes de endurecer envio de e-mail, consumers, idempotência ou SystemApi: explicitar a dúvida e perguntar.
+- Preferir 1–2 perguntas críticas por vez; propor opções concretas quando houver caminhos válidos distintos.
+- Canon de produto: [`fiap-x-vcosta/docs`](https://github.com/fiap-x-vcosta/docs). Decisões deste repo: README + `docs/modelo-de-dados.md`.
