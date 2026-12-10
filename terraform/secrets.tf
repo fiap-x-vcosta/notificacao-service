@@ -10,9 +10,6 @@ locals {
 
   app_config = jsonencode({
     ConnectionStrings__DefaultConnection = local.connection_string
-    SendGrid__ApiKey                     = var.sendgrid_api_key
-    Email__FromEmail                     = var.email_from_email
-    Email__FromName                      = var.email_from_name
     Email__UseStub                       = "false"
   })
 }

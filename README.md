@@ -65,30 +65,17 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs) — [ADR 005](
 JSON aplicado pelo `deploy` como Secret Kubernetes:
 
 - `ConnectionStrings__DefaultConnection`
-- `SendGrid__ApiKey`
-- `Email__FromEmail`
-- `Email__FromName`
 - `Email__UseStub` (`"false"`)
 
-`ServiceAuth__Key` vem do org secret `SERVICE_AUTH_KEY`; `DD_API_KEY` do org secret homônimo.
+### Org secrets / vars (GitHub)
 
-### Variáveis sensíveis do Terraform
+Injetados no Secret Kubernetes pelo job `inject-sendgrid` do workflow `deploy` (após o reusable):
 
-Defaults vazios permitem `plan`/CI. No **apply** real da demo, passe o remetente verificado e a API key (nunca no Git):
+- Org secrets: `SENDGRID_API_KEY`, `EMAIL_FROM_EMAIL` (remetente verificado no SendGrid)
+- Org var opcional: `EMAIL_FROM_NAME` (padrão `FIAP X`)
+- Também: `SERVICE_AUTH_KEY`, `DD_API_KEY` (reusable de `deploy`)
 
-- `sendgrid_api_key`
-- `email_from_email`
-- `email_from_name` (opcional; padrão `FIAP X`)
-
-```bash
-cd terraform
-terraform apply \
-  -var="sendgrid_api_key=…" \
-  -var="email_from_email=remetente@verificado.exemplo"
-# ou: terraform.tfvars local (ignorado pelo Git) / TF_VAR_sendgrid_api_key e TF_VAR_email_from_email
-```
-
-Sem esses valores o Secret Manager fica com chave/remetente vazios e o envio real falha até um apply (ou edição manual do JSON) com os valores corretos.
+Sem `SENDGRID_API_KEY` / `EMAIL_FROM_EMAIL` o job `inject-sendgrid` falha e o envio real não sobe.
 
 ## Compose
 

@@ -19,3 +19,92 @@ jobs:
     secrets:
       DD_API_KEY: ${{ secrets.DD_API_KEY }}
       SERVICE_AUTH_KEY: ${{ secrets.SERVICE_AUTH_KEY }}
+
+  inject-sendgrid:
+    name: Injeta SendGrid no Secret k8s
+    needs: deploy
+    runs-on: ubuntu-latest
+    env:
+      K8S_NAMESPACE: fiap-x
+    steps:
+      - name: Check required org vars
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+          GCP_GKE_CLUSTER_NAME: ${{ vars.GCP_GKE_CLUSTER_NAME }}
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_SERVICE_ACCOUNT_EMAIL: ${{ vars.GCP_SERVICE_ACCOUNT_EMAIL }}
+        run: |
+          missing=()
+          for name in GCP_PROJECT_ID GCP_REGION GCP_GKE_CLUSTER_NAME \
+                      GCP_WORKLOAD_IDENTITY_PROVIDER GCP_SERVICE_ACCOUNT_EMAIL; do
+            [[ -n "${!name}" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} > 0 )); then
+            echo "org vars faltando: ${missing[*]}" >&2
+            exit 1
+          fi
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT_EMAIL }}
+
+      - name: Setup gcloud
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: gke-gcloud-auth-plugin
+
+      - name: Credenciais do cluster
+        run: |
+          gcloud container clusters get-credentials "${{ vars.GCP_GKE_CLUSTER_NAME }}" \
+            --region "${{ vars.GCP_REGION }}" --dns-endpoint
+
+      - name: Patch Secret + restart
+        env:
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+          EMAIL_FROM_EMAIL: ${{ secrets.EMAIL_FROM_EMAIL }}
+          EMAIL_FROM_NAME: ${{ vars.EMAIL_FROM_NAME }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${SENDGRID_API_KEY}" ]]; then
+            echo "secret SENDGRID_API_KEY faltando (org/repo)" >&2
+            exit 1
+          fi
+          if [[ -z "${EMAIL_FROM_EMAIL}" ]]; then
+            echo "secret EMAIL_FROM_EMAIL faltando (org/repo)" >&2
+            exit 1
+          fi
+
+          echo "::add-mask::$SENDGRID_API_KEY"
+          echo "::add-mask::$EMAIL_FROM_EMAIL"
+
+          from_name="${EMAIL_FROM_NAME:-FIAP X}"
+          patch="$(jq -n \
+            --arg key "$SENDGRID_API_KEY" \
+            --arg email "$EMAIL_FROM_EMAIL" \
+            --arg name "$from_name" \
+            '{stringData:{
+              SendGrid__ApiKey:$key,
+              Email__FromEmail:$email,
+              Email__FromName:$name
+            }}')"
+
+          kubectl patch secret notificacao-service \
+            --namespace "$K8S_NAMESPACE" \
+            --type merge \
+            --patch "$patch"
+
+          kubectl rollout restart \
+            deployment/notificacao-service \
+            deployment/notificacao-worker \
+            --namespace "$K8S_NAMESPACE"
+
+          kubectl rollout status deployment/notificacao-service \
+            --namespace "$K8S_NAMESPACE" \
+            --timeout=10m
+          kubectl rollout status deployment/notificacao-worker \
+            --namespace "$K8S_NAMESPACE" \
+            --timeout=10m
