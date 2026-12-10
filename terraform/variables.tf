@@ -27,23 +27,3 @@ variable "pubsub_max_delivery_attempts" {
   description = "Tentativas antes da DLQ (mínimo GCP = 5)."
   default     = 5
 }
-
-variable "sendgrid_api_key" {
-  type        = string
-  description = "API key do SendGrid gravada no Secret Manager (vazia no plan/CI; obrigatória no apply real)."
-  sensitive   = true
-  default     = ""
-}
-
-variable "email_from_email" {
-  type        = string
-  description = "Endereço remetente verificado no SendGrid (vazio no plan/CI; obrigatório no apply real)."
-  sensitive   = true
-  default     = ""
-}
-
-variable "email_from_name" {
-  type        = string
-  description = "Nome exibido do remetente."
-  default     = "FIAP X"
-}

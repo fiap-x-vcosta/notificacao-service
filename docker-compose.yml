@@ -82,8 +82,8 @@ services:
       Autenticacao__BaseUrl: ${AUTENTICACAO_BASE_URL:-http://host.docker.internal:8081}
       Upload__BaseUrl: ${UPLOAD_BASE_URL:-http://host.docker.internal:8082}
       Email__UseStub: ${EMAIL_USE_STUB:-true}
-      Email__FromEmail: ${EMAIL_FROM_EMAIL:-no-reply@fiap-x.local}
-      Email__FromName: ${EMAIL_FROM_NAME:-FIAP X}
+      Email__FromEmail: ${SENDGRID_EMAIL:-no-reply@fiap-x.local}
+      Email__FromName: FIAP X
       SendGrid__ApiKey: ${SENDGRID_API_KEY:-}
       PubSub__UseInMemory: "false"
       PubSub__ProjectId: ${PUBSUB_PROJECT_ID:-local}

@@ -21,7 +21,7 @@ Serviço de notificação por e-mail (SendGrid) do sistema FIAP X. Org [`fiap-x-
 | `tests/UnitTests` | Unitários (gate Coverlet 80% line/branch por assembly) |
 | `tests/IntegrationTests` | HTTP + Testcontainers Postgres |
 | `docs/modelo-de-dados.md` | ER (inbox/outbox de e-mail) |
-| `terraform/` | Cloud SQL + 2 subscriptions/DLQs + SM `notificacao-service-app-config` (`SendGrid__ApiKey`, `Email__FromEmail`, `Email__FromName`, `Email__UseStub`, connection string); vars sensíveis `sendgrid_api_key` / `email_from_email` |
+| `terraform/` | Cloud SQL + 2 subscriptions/DLQs + SM `notificacao-service-app-config` (connection string + `Email__UseStub`); SendGrid via org secrets no `deploy` |
 | `k8s/` | API + worker (mesma imagem), ClusterIP, WI, HPA; sem HTTPRoute público |
 | `Dockerfile` | BuildKit + secret `nuget_token`; `curl`, sem ffmpeg |
 | `docker-compose.yml` | Postgres + emulador Pub/Sub + api/worker (profile `app`); `Email__UseStub=true` por padrão |
