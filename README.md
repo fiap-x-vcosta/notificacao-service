@@ -46,8 +46,64 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs) — [ADR 005](
 | `docs/modelo-de-dados.md` | ER do serviço |
 | `tests/UnitTests` | Gate Coverlet ≥ 80% line/branch |
 | `tests/IntegrationTests` | HTTP + Testcontainers Postgres |
-| `terraform/` | Stub (recursos na Parte 4) |
-| `.github/workflows/` | CI dotnet + terraform |
+| `terraform/` | Cloud SQL `notificacao-service-pg`, 2 subscriptions + DLQs, Secret Manager `notificacao-service-app-config` |
+| `k8s/` | `notificacao-service` (API) + `notificacao-worker` (mesma imagem), ClusterIP, WI, HPA; sem HTTPRoute |
+| `Dockerfile` | BuildKit + secret `nuget_token`; `curl` para healthcheck, sem ffmpeg |
+| `docker-compose.yml` | Postgres + emulador Pub/Sub + api/worker (profile `app`) |
+| `.github/workflows/` | `ci-dotnet` + `ci-terraform`; `build-push`; `deploy` / `tf-apply` / `tf-destroy` manuais |
+
+## Infra (GCP)
+
+- Cloud SQL PostgreSQL 16 `notificacao-service-pg` (IP privado), database e usuário `notificacao`, usuário `notificacao_provisioner` para grants
+- Subscriptions `notificacao-upload-video-atualizado` (tópico `upload-video-atualizado`) e `notificacao-processamento-video-atualizado` (tópico `processamento-video-atualizado`), cada uma com DLQ `<subscription>-dlq`
+- A SA de runtime `notificacao-service` é `subscriber` nas duas subscriptions; o agente do Pub/Sub é `publisher` nas DLQs e `subscriber` nas subscriptions; sem `publisher` nos tópicos do catálogo
+- Sem buckets
+- Entrada: nenhuma rota pública (ClusterIP `notificacao-service`, porta 80); smoke via e2e
+
+### Secret Manager `notificacao-service-app-config`
+
+JSON aplicado pelo `deploy` como Secret Kubernetes:
+
+- `ConnectionStrings__DefaultConnection`
+- `SendGrid__ApiKey`
+- `Email__FromEmail`
+- `Email__FromName`
+- `Email__UseStub` (`"false"`)
+
+`ServiceAuth__Key` vem do org secret `SERVICE_AUTH_KEY`; `DD_API_KEY` do org secret homônimo.
+
+### Variáveis sensíveis do Terraform
+
+Defaults vazios permitem `plan`/CI. No **apply** real da demo, passe o remetente verificado e a API key (nunca no Git):
+
+- `sendgrid_api_key`
+- `email_from_email`
+- `email_from_name` (opcional; padrão `FIAP X`)
+
+```bash
+cd terraform
+terraform apply \
+  -var="sendgrid_api_key=…" \
+  -var="email_from_email=remetente@verificado.exemplo"
+# ou: terraform.tfvars local (ignorado pelo Git) / TF_VAR_sendgrid_api_key e TF_VAR_email_from_email
+```
+
+Sem esses valores o Secret Manager fica com chave/remetente vazios e o envio real falha até um apply (ou edição manual do JSON) com os valores corretos.
+
+## Compose
+
+```bash
+cp .env.example .env
+export NUGET_AUTH_TOKEN=…
+docker compose up -d db pubsub pubsub-init
+docker compose --profile app up -d --build
+curl -fsS http://localhost:8085/notificacao/health
+```
+
+- `Email__UseStub=true` por padrão (`EMAIL_USE_STUB`); nenhum e-mail real é enviado
+- SendGrid real: `EMAIL_USE_STUB=false`, `SENDGRID_API_KEY` e `EMAIL_FROM_EMAIL` (remetente verificado) no `.env`
+- `AUTENTICACAO_BASE_URL` e `UPLOAD_BASE_URL` apontam por padrão para `host.docker.internal:8081` e `:8082`
+- Portas no host: API `8085`, Postgres `5435`, emulador Pub/Sub `8087`
 
 ## Local
 

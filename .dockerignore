@@ -1,0 +1,44 @@
+# Git / CI / agent tooling
+.git
+.github
+.cursor
+
+# IDEs
+.vs
+.idea
+*.user
+*.suo
+
+# Docs and tests (not needed in the image)
+docs
+tests
+scripts
+
+# .NET build artifacts
+**/bin
+**/obj
+
+# Test results / coverage
+**/TestResults
+**/coverage*
+test-results/
+
+# Markdown
+*.md
+
+# Secrets / local env
+.env
+.env.*
+!.env.example
+.local/
+
+# Terraform
+terraform/
+.terraform/
+
+# Kubernetes
+k8s/
+
+# OS
+**/.DS_Store
+**/Thumbs.db

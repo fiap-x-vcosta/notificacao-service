@@ -21,9 +21,11 @@ Serviço de notificação por e-mail (SendGrid) do sistema FIAP X. Org [`fiap-x-
 | `tests/UnitTests` | Unitários (gate Coverlet 80% line/branch por assembly) |
 | `tests/IntegrationTests` | HTTP + Testcontainers Postgres |
 | `docs/modelo-de-dados.md` | ER (inbox/outbox de e-mail) |
-| `terraform/` | Cloud SQL + Pub/Sub sub/DLQ + SM (Parte 4) |
-| `k8s/` | API + worker, ClusterIP, WI; sem HTTPRoute público (Parte 4) |
-| `.github/workflows/` | `ci-dotnet` + `ci-terraform` (CD nas partes seguintes) |
+| `terraform/` | Cloud SQL + 2 subscriptions/DLQs + SM `notificacao-service-app-config` (`SendGrid__ApiKey`, `Email__FromEmail`, `Email__FromName`, `Email__UseStub`, connection string); vars sensíveis `sendgrid_api_key` / `email_from_email` |
+| `k8s/` | API + worker (mesma imagem), ClusterIP, WI, HPA; sem HTTPRoute público |
+| `Dockerfile` | BuildKit + secret `nuget_token`; `curl`, sem ffmpeg |
+| `docker-compose.yml` | Postgres + emulador Pub/Sub + api/worker (profile `app`); `Email__UseStub=true` por padrão |
+| `.github/workflows/` | `ci-dotnet` + `ci-terraform`; `build-push`; `deploy` / `tf-*` manuais |
 | `nuget.config` | `building-blocks` → GitHub Packages (`%NUGET_AUTH_TOKEN%`) |
 
 Dependências apontam para dentro. Sem comentários narrativos em C#. Sem HTTPRoute público neste serviço. Apply/destroy/deploy GCP só com confirmação humana. Smoke canônico via e2e.
