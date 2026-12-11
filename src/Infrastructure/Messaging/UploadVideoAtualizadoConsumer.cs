@@ -1,13 +1,18 @@
+using Application.Observability;
 using Application.UseCases.Notificacao.Commands.EnviarNotificacao;
 using BuildingBlocks.Events;
+using BuildingBlocks.Http.Logging;
 using BuildingBlocks.Messaging;
 using Domain.Enums;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Infrastructure.Messaging;
 
-public sealed class UploadVideoAtualizadoConsumer(IServiceScopeFactory scopeFactory)
+public sealed class UploadVideoAtualizadoConsumer(
+    IServiceScopeFactory scopeFactory,
+    ILogger<UploadVideoAtualizadoConsumer> logger)
     : IIntegrationEventConsumer<UploadVideoAtualizadoData>
 {
     public string EventType => EventTypes.UploadVideoAtualizado;
@@ -18,6 +23,16 @@ public sealed class UploadVideoAtualizadoConsumer(IServiceScopeFactory scopeFact
     {
         if (envelope.Data.Resultado != UploadResultado.Falha)
         {
+            using (LogEnrichment.Push(
+                       userId: envelope.Data.UserId,
+                       videoId: envelope.Data.VideoId,
+                       eventName: NotificacaoEventNames.EmailStatusIgnorado))
+            {
+                logger.LogInformation(
+                    "Evento de upload ignorado; resultado {Resultado} não gera notificação",
+                    envelope.Data.Resultado);
+            }
+
             return;
         }
 

@@ -4,6 +4,8 @@ using Domain.Enums;
 using Infrastructure.Messaging;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
 namespace UnitTests.Infrastructure;
@@ -25,8 +27,9 @@ public sealed class ConsumerTests
         {
             EventId = Guid.NewGuid(),
             Type = type,
-            Version = 1,
+            Version = EventVersions.Current,
             OccurredAt = DateTimeOffset.UtcNow,
+            CorrelationId = Guid.NewGuid().ToString("N"),
             Data = data
         };
 
@@ -53,7 +56,9 @@ public sealed class ConsumerTests
     public async Task Upload_Falha_EnviaComandoFalha()
     {
         // Arrange
-        var consumer = new UploadVideoAtualizadoConsumer(_provider.GetRequiredService<IServiceScopeFactory>());
+        var consumer = new UploadVideoAtualizadoConsumer(
+            _provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<UploadVideoAtualizadoConsumer>.Instance);
         var envelope = Envelope(UploadData(UploadResultado.Falha), EventTypes.UploadVideoAtualizado);
 
         // Act
@@ -77,7 +82,9 @@ public sealed class ConsumerTests
     public async Task Upload_Sucesso_Ignora()
     {
         // Arrange
-        var consumer = new UploadVideoAtualizadoConsumer(_provider.GetRequiredService<IServiceScopeFactory>());
+        var consumer = new UploadVideoAtualizadoConsumer(
+            _provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<UploadVideoAtualizadoConsumer>.Instance);
         var envelope = Envelope(
             UploadData(UploadResultado.Sucesso, UploadEtapa.Persistencia),
             EventTypes.UploadVideoAtualizado);
@@ -98,7 +105,8 @@ public sealed class ConsumerTests
     {
         // Arrange
         var consumer = new ProcessamentoVideoAtualizadoConsumer(
-            _provider.GetRequiredService<IServiceScopeFactory>());
+            _provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<ProcessamentoVideoAtualizadoConsumer>.Instance);
         var envelope = Envelope(ProcessamentoData(status), EventTypes.ProcessamentoVideoAtualizado);
 
         // Act
@@ -120,7 +128,8 @@ public sealed class ConsumerTests
     {
         // Arrange
         var consumer = new ProcessamentoVideoAtualizadoConsumer(
-            _provider.GetRequiredService<IServiceScopeFactory>());
+            _provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<ProcessamentoVideoAtualizadoConsumer>.Instance);
         var envelope = Envelope(ProcessamentoData(status), EventTypes.ProcessamentoVideoAtualizado);
 
         // Act
@@ -130,5 +139,46 @@ public sealed class ConsumerTests
         _mediator.Verify(
             m => m.Send(It.IsAny<EnviarNotificacaoCommand>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    [Fact]
+    public async Task Upload_Sucesso_LogaStatusIgnorado()
+    {
+        // Arrange
+        var logger = new CapturingLogger<UploadVideoAtualizadoConsumer>();
+        var consumer = new UploadVideoAtualizadoConsumer(
+            _provider.GetRequiredService<IServiceScopeFactory>(),
+            logger);
+        var envelope = Envelope(
+            UploadData(UploadResultado.Sucesso, UploadEtapa.Persistencia),
+            EventTypes.UploadVideoAtualizado);
+
+        // Act
+        await consumer.HandleAsync(envelope, CancellationToken.None);
+
+        // Assert
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Information, entry.Level);
+    }
+
+    [Fact]
+    public async Task Processamento_Iniciado_LogaStatusIgnorado()
+    {
+        // Arrange
+        var logger = new CapturingLogger<ProcessamentoVideoAtualizadoConsumer>();
+        var consumer = new ProcessamentoVideoAtualizadoConsumer(
+            _provider.GetRequiredService<IServiceScopeFactory>(),
+            logger);
+        var envelope = Envelope(
+            ProcessamentoData(ProcessamentoStatus.Iniciado),
+            EventTypes.ProcessamentoVideoAtualizado);
+
+        // Act
+        await consumer.HandleAsync(envelope, CancellationToken.None);
+
+        // Assert
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Contains("Iniciado", entry.Message, StringComparison.Ordinal);
     }
 }

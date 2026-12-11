@@ -1,6 +1,7 @@
 using Application.Abstractions.Clients;
 using Application.Abstractions.Email;
 using Application.Abstractions.Persistence;
+using Application.Observability;
 using Application.Templates;
 using Domain.Entities;
 using Domain.Enums;
@@ -22,8 +23,11 @@ public sealed class EnviarNotificacaoCommandHandler(
 {
     public async Task Handle(EnviarNotificacaoCommand request, CancellationToken cancellationToken)
     {
+        using var scope = BeginScope(request, eventName: null);
+
         if (await inbox.ExistsAsync(request.EventId, cancellationToken))
         {
+            LogIdempotente(request);
             return;
         }
 
@@ -33,16 +37,22 @@ public sealed class EnviarNotificacaoCommandHandler(
         if (outbox.Status == EmailOutboxStatus.Sent)
         {
             await RegistrarInboxAsync(request.EventId, cancellationToken);
+            LogIdempotente(request);
             return;
         }
 
         var email = await autenticacaoClient.ObterEmailAsync(outbox.UserId, cancellationToken);
         if (string.IsNullOrWhiteSpace(email))
         {
+            using (BeginScope(request, NotificacaoEventNames.AuthEmailAusente))
+            {
+                logger.LogWarning("E-mail do usuário não encontrado no serviço de autenticação; notificação não enviada");
+            }
+
             throw new DomainNotFoundException("E-mail do usuário não encontrado.");
         }
 
-        var nomeOriginal = await TryObterNomeOriginalAsync(request.VideoId, cancellationToken);
+        var nomeOriginal = await TryObterNomeOriginalAsync(request, cancellationToken);
         var content = EmailTemplateCatalog.Render(
             outbox.TemplateId,
             new EmailRenderModel(nomeOriginal, request.Motivo));
@@ -55,12 +65,49 @@ public sealed class EnviarNotificacaoCommandHandler(
         {
             outbox.MarkFailed(ex.Message);
             await unitOfWork.SaveChangesAsync(cancellationToken);
+            using (BeginScope(request, NotificacaoEventNames.EmailEnvioFalhou))
+            {
+                logger.LogError(
+                    "Falha ao enviar e-mail de notificação ({TemplateId}); tipo do erro {TipoErro}",
+                    request.TemplateId,
+                    ex.GetType().Name);
+            }
+
             throw;
         }
 
         outbox.MarkSent();
         await inbox.AddAsync(InboxMessage.Create(request.EventId, DateTimeOffset.UtcNow), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        using (BeginScope(request, NotificacaoEventNames.EmailEnviado))
+        {
+            logger.LogInformation("E-mail de notificação enviado ({TemplateId})", request.TemplateId);
+        }
+    }
+
+    private void LogIdempotente(EnviarNotificacaoCommand request)
+    {
+        using (BeginScope(request, NotificacaoEventNames.EmailIdempotenteIgnorado))
+        {
+            logger.LogInformation("Notificação já processada; evento ignorado");
+        }
+    }
+
+    private IDisposable? BeginScope(EnviarNotificacaoCommand request, string? eventName)
+    {
+        var state = new Dictionary<string, object>
+        {
+            ["videoId"] = request.VideoId,
+            ["userId"] = request.UserId
+        };
+
+        if (eventName is not null)
+        {
+            state["eventName"] = eventName;
+        }
+
+        return logger.BeginScope(state);
     }
 
     private async Task<EmailOutboxMessage> CreatePendingAsync(
@@ -74,16 +121,24 @@ public sealed class EnviarNotificacaoCommandHandler(
         return outbox;
     }
 
-    private async Task<string?> TryObterNomeOriginalAsync(Guid videoId, CancellationToken cancellationToken)
+    private async Task<string?> TryObterNomeOriginalAsync(
+        EnviarNotificacaoCommand request,
+        CancellationToken cancellationToken)
     {
         try
         {
-            var video = await uploadClient.ObterVideoAsync(videoId, cancellationToken);
+            var video = await uploadClient.ObterVideoAsync(request.VideoId, cancellationToken);
             return video?.NomeOriginal;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Metadados do upload indisponíveis para {VideoId}", videoId);
+            using (BeginScope(request, NotificacaoEventNames.UploadMetaIndisponivel))
+            {
+                logger.LogWarning(
+                    ex,
+                    "Metadados do upload indisponíveis; e-mail seguirá sem o nome original do vídeo");
+            }
+
             return null;
         }
     }
