@@ -1,13 +1,18 @@
+using Application.Observability;
 using Application.UseCases.Notificacao.Commands.EnviarNotificacao;
 using BuildingBlocks.Events;
+using BuildingBlocks.Http.Logging;
 using BuildingBlocks.Messaging;
 using Domain.Enums;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Infrastructure.Messaging;
 
-public sealed class ProcessamentoVideoAtualizadoConsumer(IServiceScopeFactory scopeFactory)
+public sealed class ProcessamentoVideoAtualizadoConsumer(
+    IServiceScopeFactory scopeFactory,
+    ILogger<ProcessamentoVideoAtualizadoConsumer> logger)
     : IIntegrationEventConsumer<ProcessamentoVideoAtualizadoData>
 {
     public string EventType => EventTypes.ProcessamentoVideoAtualizado;
@@ -25,6 +30,16 @@ public sealed class ProcessamentoVideoAtualizadoConsumer(IServiceScopeFactory sc
 
         if (templateId is null)
         {
+            using (LogEnrichment.Push(
+                       userId: envelope.Data.UserId,
+                       videoId: envelope.Data.VideoId,
+                       eventName: NotificacaoEventNames.EmailStatusIgnorado))
+            {
+                logger.LogInformation(
+                    "Evento de processamento ignorado; status {Status} não gera notificação",
+                    envelope.Data.Status);
+            }
+
             return;
         }
 

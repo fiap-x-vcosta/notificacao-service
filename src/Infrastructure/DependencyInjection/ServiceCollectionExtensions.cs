@@ -3,6 +3,7 @@ using Application.Abstractions.Email;
 using Application.Abstractions.Persistence;
 using Application.Options;
 using BuildingBlocks.Events;
+using BuildingBlocks.Http.Correlation;
 using BuildingBlocks.Messaging;
 using Infrastructure.Clients;
 using Infrastructure.Database;
@@ -48,9 +49,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         services.AddHttpClient<IAutenticacaoEmailClient, AutenticacaoEmailClient>(client =>
-            ConfigureBaseAddress(client, configuration[$"{AutenticacaoOptions.SectionName}:BaseUrl"]));
+            ConfigureBaseAddress(client, configuration[$"{AutenticacaoOptions.SectionName}:BaseUrl"]))
+            .AddCorrelationIdPropagation();
         services.AddHttpClient<IUploadVideoClient, UploadVideoClient>(client =>
-            ConfigureBaseAddress(client, configuration[$"{UploadOptions.SectionName}:BaseUrl"]));
+            ConfigureBaseAddress(client, configuration[$"{UploadOptions.SectionName}:BaseUrl"]))
+            .AddCorrelationIdPropagation();
 
         if (useStubEmail)
         {

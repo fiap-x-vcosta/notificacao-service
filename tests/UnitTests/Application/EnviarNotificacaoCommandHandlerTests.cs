@@ -1,11 +1,12 @@
 using Application.Abstractions.Clients;
 using Application.Abstractions.Email;
 using Application.Abstractions.Persistence;
+using Application.Observability;
 using Application.UseCases.Notificacao.Commands.EnviarNotificacao;
 using Domain.Entities;
 using Domain.Enums;
 using Domain.Exceptions;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Moq;
 
 namespace UnitTests.Application;
@@ -19,6 +20,8 @@ public sealed class EnviarNotificacaoCommandHandlerTests
     private readonly Mock<IUploadVideoClient> _upload = new();
     private readonly Mock<IEmailSender> _sender = new();
 
+    private readonly CapturingLogger<EnviarNotificacaoCommandHandler> _logger = new();
+
     private EnviarNotificacaoCommandHandler CreateHandler() =>
         new(
             _inbox.Object,
@@ -27,7 +30,7 @@ public sealed class EnviarNotificacaoCommandHandlerTests
             _autenticacao.Object,
             _upload.Object,
             _sender.Object,
-            NullLogger<EnviarNotificacaoCommandHandler>.Instance);
+            _logger);
 
     private static EnviarNotificacaoCommand CreateCommand(
         EmailTemplateId templateId = EmailTemplateId.VideoProcessamentoSucesso,
@@ -260,5 +263,121 @@ public sealed class EnviarNotificacaoCommandHandlerTests
                 It.Is<string>(b => b.Contains("aula.mp4") && b.Contains("formato inválido")),
                 It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    private CapturedLog AssertSingleLog(EnviarNotificacaoCommand command, string eventName, LogLevel level)
+    {
+        var entry = Assert.Single(_logger.Entries, e => (string?)e.Scope.GetValueOrDefault("eventName") == eventName);
+        Assert.Equal(level, entry.Level);
+        Assert.Equal(command.VideoId, entry.Scope["videoId"]);
+        Assert.Equal(command.UserId, entry.Scope["userId"]);
+        Assert.All(_logger.Entries, e =>
+        {
+            Assert.DoesNotContain("user@example.com", e.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("aula.mp4", e.Message, StringComparison.Ordinal);
+        });
+        return entry;
+    }
+
+    [Fact]
+    public async Task Handle_Sucesso_LogaEmailEnviado()
+    {
+        // Arrange
+        var command = CreateCommand();
+        _autenticacao.Setup(a => a.ObterEmailAsync(command.UserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("user@example.com");
+        _upload.Setup(u => u.ObterVideoAsync(command.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new VideoMetadata("aula.mp4"));
+
+        // Act
+        await CreateHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        AssertSingleLog(command, NotificacaoEventNames.EmailEnviado, LogLevel.Information);
+    }
+
+    [Fact]
+    public async Task Handle_InboxJaExiste_LogaIdempotenteIgnorado()
+    {
+        // Arrange
+        var command = CreateCommand();
+        _inbox.Setup(i => i.ExistsAsync(command.EventId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        // Act
+        await CreateHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        AssertSingleLog(command, NotificacaoEventNames.EmailIdempotenteIgnorado, LogLevel.Information);
+    }
+
+    [Fact]
+    public async Task Handle_OutboxJaEnviado_LogaIdempotenteIgnorado()
+    {
+        // Arrange
+        var command = CreateCommand();
+        var existing = EmailOutboxMessage.Create(command.EventId, command.UserId, command.TemplateId);
+        existing.MarkSent();
+        _outbox.Setup(o => o.GetByEventIdAsync(command.EventId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existing);
+
+        // Act
+        await CreateHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        AssertSingleLog(command, NotificacaoEventNames.EmailIdempotenteIgnorado, LogLevel.Information);
+    }
+
+    [Fact]
+    public async Task Handle_EmailNaoEncontrado_LogaAuthEmailAusente()
+    {
+        // Arrange
+        var command = CreateCommand();
+        _autenticacao.Setup(a => a.ObterEmailAsync(command.UserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string?)null);
+
+        // Act
+        await Assert.ThrowsAsync<DomainNotFoundException>(
+            () => CreateHandler().Handle(command, CancellationToken.None));
+
+        // Assert
+        AssertSingleLog(command, NotificacaoEventNames.AuthEmailAusente, LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task Handle_UploadIndisponivel_LogaUploadMetaIndisponivel()
+    {
+        // Arrange
+        var command = CreateCommand();
+        _autenticacao.Setup(a => a.ObterEmailAsync(command.UserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("user@example.com");
+        _upload.Setup(u => u.ObterVideoAsync(command.VideoId, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("down"));
+
+        // Act
+        await CreateHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        AssertSingleLog(command, NotificacaoEventNames.UploadMetaIndisponivel, LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task Handle_FalhaNoEnvio_LogaEnvioFalhouSemEmailNemExcecao()
+    {
+        // Arrange
+        var command = CreateCommand();
+        _autenticacao.Setup(a => a.ObterEmailAsync(command.UserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("user@example.com");
+        _sender.Setup(s => s.SendAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("sendgrid rejeitou user@example.com"));
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => CreateHandler().Handle(command, CancellationToken.None));
+
+        // Assert
+        var entry = AssertSingleLog(command, NotificacaoEventNames.EmailEnvioFalhou, LogLevel.Error);
+        Assert.Null(entry.Exception);
+        Assert.Contains("InvalidOperationException", entry.Message, StringComparison.Ordinal);
     }
 }

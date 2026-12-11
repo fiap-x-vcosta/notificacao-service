@@ -6,6 +6,7 @@ using Infrastructure.Messaging;
 using IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace IntegrationTests;
 
@@ -17,8 +18,9 @@ public sealed class NotificacaoFlowTests(CustomWebApplicationFactory factory)
         {
             EventId = Guid.NewGuid(),
             Type = type,
-            Version = 1,
+            Version = EventVersions.Current,
             OccurredAt = DateTimeOffset.UtcNow,
+            CorrelationId = Guid.NewGuid().ToString("N"),
             Data = data
         };
 
@@ -40,7 +42,9 @@ public sealed class NotificacaoFlowTests(CustomWebApplicationFactory factory)
     {
         // Arrange
         var (userId, videoId, email) = SeedUsuario($"{Guid.NewGuid():N}@example.com", "aula.mp4");
-        var consumer = new ProcessamentoVideoAtualizadoConsumer(factory.Services.GetRequiredService<IServiceScopeFactory>());
+        var consumer = new ProcessamentoVideoAtualizadoConsumer(
+            factory.Services.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<ProcessamentoVideoAtualizadoConsumer>.Instance);
         var envelope = Envelope(
             new ProcessamentoVideoAtualizadoData { VideoId = videoId, UserId = userId, Status = ProcessamentoStatus.Sucesso },
             EventTypes.ProcessamentoVideoAtualizado);
@@ -70,7 +74,9 @@ public sealed class NotificacaoFlowTests(CustomWebApplicationFactory factory)
     {
         // Arrange
         var (userId, videoId, email) = SeedUsuario($"{Guid.NewGuid():N}@example.com", nome: null);
-        var consumer = new UploadVideoAtualizadoConsumer(factory.Services.GetRequiredService<IServiceScopeFactory>());
+        var consumer = new UploadVideoAtualizadoConsumer(
+            factory.Services.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<UploadVideoAtualizadoConsumer>.Instance);
         var envelope = Envelope(
             new UploadVideoAtualizadoData
             {
@@ -104,7 +110,9 @@ public sealed class NotificacaoFlowTests(CustomWebApplicationFactory factory)
     {
         // Arrange
         var (userId, videoId, email) = SeedUsuario($"{Guid.NewGuid():N}@example.com", "aula.mp4");
-        var consumer = new ProcessamentoVideoAtualizadoConsumer(factory.Services.GetRequiredService<IServiceScopeFactory>());
+        var consumer = new ProcessamentoVideoAtualizadoConsumer(
+            factory.Services.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<ProcessamentoVideoAtualizadoConsumer>.Instance);
         var envelope = Envelope(
             new ProcessamentoVideoAtualizadoData { VideoId = videoId, UserId = userId, Status = ProcessamentoStatus.Cancelado },
             EventTypes.ProcessamentoVideoAtualizado);
