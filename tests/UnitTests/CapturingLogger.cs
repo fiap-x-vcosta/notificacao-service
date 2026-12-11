@@ -14,7 +14,7 @@ public sealed class CapturingLogger<T> : ILogger<T>
 
     public List<CapturedLog> Entries { get; } = [];
 
-    public IDisposable? BeginScope<TState>(TState state)
+    public IDisposable BeginScope<TState>(TState state)
         where TState : notnull
     {
         var scope = (state as IEnumerable<KeyValuePair<string, object>>)?

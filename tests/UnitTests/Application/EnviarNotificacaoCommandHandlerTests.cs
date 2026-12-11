@@ -271,11 +271,16 @@ public sealed class EnviarNotificacaoCommandHandlerTests
         Assert.Equal(level, entry.Level);
         Assert.Equal(command.VideoId, entry.Scope["videoId"]);
         Assert.Equal(command.UserId, entry.Scope["userId"]);
-        Assert.All(_logger.Entries, e =>
+        foreach (var log in _logger.Entries)
         {
-            Assert.DoesNotContain("user@example.com", e.Message, StringComparison.Ordinal);
-            Assert.DoesNotContain("aula.mp4", e.Message, StringComparison.Ordinal);
-        });
+            Assert.False(
+                log.Message.Contains("user@example.com", StringComparison.Ordinal),
+                "log não deve conter e-mail");
+            Assert.False(
+                log.Message.Contains("aula.mp4", StringComparison.Ordinal),
+                "log não deve conter nome de vídeo");
+        }
+
         return entry;
     }
 
