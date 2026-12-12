@@ -55,7 +55,7 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs) — [ADR 005](
 ## Infra (GCP)
 
 - Cloud SQL PostgreSQL 16 `notificacao-service-pg` (IP privado), database e usuário `notificacao`, usuário `notificacao_provisioner` para grants
-- Subscriptions `notificacao-upload-video-atualizado` (tópico `upload-video-atualizado`) e `notificacao-processamento-video-atualizado` (tópico `processamento-video-atualizado`), cada uma com DLQ `<subscription>-dlq`
+- Subscriptions `notificacao-upload-video-atualizado` (tópico `upload-video-atualizado`) e `notificacao-processamento-video-atualizado` (tópico `processamento-video-atualizado`), cada uma com DLQ `<subscription>-dlq` e filtro de subscription (`resultado = "falha"` e `status = "sucesso" OR status = "falha"`, respectivamente)
 - A SA de runtime `notificacao-service` é `subscriber` nas duas subscriptions; o agente do Pub/Sub é `publisher` nas DLQs e `subscriber` nas subscriptions; sem `publisher` nos tópicos do catálogo
 - Sem buckets
 - Entrada: nenhuma rota pública (ClusterIP `notificacao-service`, porta 80); smoke via e2e

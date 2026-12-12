@@ -30,6 +30,7 @@ resource "google_pubsub_subscription" "upload_video_atualizado" {
   name    = "notificacao-upload-video-atualizado"
   project = var.project_id
   topic   = local.topic_upload_video_atualizado
+  filter  = "attributes.resultado = \"falha\""
 
   ack_deadline_seconds = 30
 
@@ -56,6 +57,7 @@ resource "google_pubsub_subscription" "processamento_video_atualizado" {
   name    = "notificacao-processamento-video-atualizado"
   project = var.project_id
   topic   = local.topic_processamento_video_atualizado
+  filter  = "attributes.status = \"sucesso\" OR attributes.status = \"falha\""
 
   ack_deadline_seconds = 30
 

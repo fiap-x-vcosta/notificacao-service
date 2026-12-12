@@ -35,7 +35,7 @@ public sealed class ProcessamentoVideoAtualizadoConsumer(
                        videoId: envelope.Data.VideoId,
                        eventName: NotificacaoEventNames.EmailStatusIgnorado))
             {
-                logger.LogInformation(
+                logger.LogDebug(
                     "Evento de processamento ignorado; status {Status} não gera notificação",
                     envelope.Data.Status);
             }
