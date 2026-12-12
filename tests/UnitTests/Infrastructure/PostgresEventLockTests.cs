@@ -91,10 +91,10 @@ public sealed class PostgresEventLockTests : IAsyncLifetime
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
 
         // Act
-        var acao = () => new PostgresEventLock(dbB).AcquireAsync(eventId, cts.Token);
+        var tentativa = new PostgresEventLock(dbB).AcquireAsync(eventId, cts.Token);
 
         // Assert
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(acao);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tentativa);
         await primeiro.DisposeAsync();
     }
 
