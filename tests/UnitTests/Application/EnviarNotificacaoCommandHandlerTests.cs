@@ -13,6 +13,7 @@ namespace UnitTests.Application;
 
 public sealed class EnviarNotificacaoCommandHandlerTests
 {
+    private readonly Mock<IEventLock> _eventLock = new();
     private readonly Mock<IInboxRepository> _inbox = new();
     private readonly Mock<IEmailOutboxRepository> _outbox = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
@@ -22,8 +23,14 @@ public sealed class EnviarNotificacaoCommandHandlerTests
 
     private readonly CapturingLogger<EnviarNotificacaoCommandHandler> _logger = new();
 
+    public EnviarNotificacaoCommandHandlerTests() =>
+        _eventLock
+            .Setup(l => l.AcquireAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Mock.Of<IAsyncDisposable>());
+
     private EnviarNotificacaoCommandHandler CreateHandler() =>
         new(
+            _eventLock.Object,
             _inbox.Object,
             _outbox.Object,
             _unitOfWork.Object,
@@ -36,6 +43,27 @@ public sealed class EnviarNotificacaoCommandHandlerTests
         EmailTemplateId templateId = EmailTemplateId.VideoProcessamentoSucesso,
         string? motivo = null) =>
         new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), templateId, motivo);
+
+    [Fact]
+    public async Task Handle_AdquireLockDoEventoAntesDeChecarInbox()
+    {
+        // Arrange
+        var command = CreateCommand();
+        var ordem = new List<string>();
+        _eventLock
+            .Setup(l => l.AcquireAsync(command.EventId, It.IsAny<CancellationToken>()))
+            .Callback(() => ordem.Add("lock"))
+            .ReturnsAsync(Mock.Of<IAsyncDisposable>());
+        _inbox.Setup(i => i.ExistsAsync(command.EventId, It.IsAny<CancellationToken>()))
+            .Callback(() => ordem.Add("inbox"))
+            .ReturnsAsync(true);
+
+        // Act
+        await CreateHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(["lock", "inbox"], ordem);
+    }
 
     [Fact]
     public async Task Handle_InboxJaExiste_NaoFazNada()

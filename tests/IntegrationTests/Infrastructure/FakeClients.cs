@@ -7,8 +7,17 @@ public sealed class FakeAutenticacaoEmailClient : IAutenticacaoEmailClient
 {
     public ConcurrentDictionary<Guid, string> Emails { get; } = new();
 
-    public Task<string?> ObterEmailAsync(Guid userId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Emails.TryGetValue(userId, out var email) ? email : null);
+    public TimeSpan Atraso { get; set; } = TimeSpan.Zero;
+
+    public async Task<string?> ObterEmailAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        if (Atraso > TimeSpan.Zero)
+        {
+            await Task.Delay(Atraso, cancellationToken);
+        }
+
+        return Emails.TryGetValue(userId, out var email) ? email : null;
+    }
 }
 
 public sealed class FakeUploadVideoClient : IUploadVideoClient

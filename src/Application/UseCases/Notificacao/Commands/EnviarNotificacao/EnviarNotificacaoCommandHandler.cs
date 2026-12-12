@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace Application.UseCases.Notificacao.Commands.EnviarNotificacao;
 
 public sealed class EnviarNotificacaoCommandHandler(
+    IEventLock eventLock,
     IInboxRepository inbox,
     IEmailOutboxRepository emailOutbox,
     IUnitOfWork unitOfWork,
@@ -24,6 +25,7 @@ public sealed class EnviarNotificacaoCommandHandler(
     public async Task Handle(EnviarNotificacaoCommand request, CancellationToken cancellationToken)
     {
         using var scope = BeginScope(request, eventName: null);
+        await using var lockHandle = await eventLock.AcquireAsync(request.EventId, cancellationToken);
 
         if (await inbox.ExistsAsync(request.EventId, cancellationToken))
         {

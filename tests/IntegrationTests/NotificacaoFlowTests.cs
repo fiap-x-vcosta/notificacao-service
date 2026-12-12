@@ -38,6 +38,40 @@ public sealed class NotificacaoFlowTests(CustomWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task ProcessamentoSucesso_EntregaSimultaneaDoMesmoEvento_EnviaUmUnicoEmail()
+    {
+        // Arrange
+        var (userId, videoId, email) = SeedUsuario($"{Guid.NewGuid():N}@example.com", "aula.mp4");
+        var scopeFactory = factory.Services.GetRequiredService<IServiceScopeFactory>();
+        var consumerA = new ProcessamentoVideoAtualizadoConsumer(
+            scopeFactory,
+            NullLogger<ProcessamentoVideoAtualizadoConsumer>.Instance);
+        var consumerB = new ProcessamentoVideoAtualizadoConsumer(
+            scopeFactory,
+            NullLogger<ProcessamentoVideoAtualizadoConsumer>.Instance);
+        var envelope = Envelope(
+            new ProcessamentoVideoAtualizadoData { VideoId = videoId, UserId = userId, Status = ProcessamentoStatus.Sucesso },
+            EventTypes.ProcessamentoVideoAtualizado);
+        var stub = factory.Services.GetRequiredService<StubEmailSender>();
+        factory.Autenticacao.Atraso = TimeSpan.FromMilliseconds(400);
+
+        try
+        {
+            // Act
+            await Task.WhenAll(
+                consumerA.HandleAsync(envelope, CancellationToken.None),
+                consumerB.HandleAsync(envelope, CancellationToken.None));
+        }
+        finally
+        {
+            factory.Autenticacao.Atraso = TimeSpan.Zero;
+        }
+
+        // Assert
+        Assert.Single(stub.Sent, s => s.ToEmail == email);
+    }
+
+    [Fact]
     public async Task ProcessamentoSucesso_EnviaEmailRegistraOutboxEInboxEIgnoraReentrega()
     {
         // Arrange
