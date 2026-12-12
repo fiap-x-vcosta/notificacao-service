@@ -44,6 +44,7 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
 
+        services.AddScoped<IEventLock, PostgresEventLock>();
         services.AddScoped<IInboxRepository, InboxRepository>();
         services.AddScoped<IEmailOutboxRepository, EmailOutboxRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
