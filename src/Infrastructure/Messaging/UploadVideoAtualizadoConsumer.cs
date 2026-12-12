@@ -28,7 +28,7 @@ public sealed class UploadVideoAtualizadoConsumer(
                        videoId: envelope.Data.VideoId,
                        eventName: NotificacaoEventNames.EmailStatusIgnorado))
             {
-                logger.LogInformation(
+                logger.LogDebug(
                     "Evento de upload ignorado; resultado {Resultado} não gera notificação",
                     envelope.Data.Resultado);
             }

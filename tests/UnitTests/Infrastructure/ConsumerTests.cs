@@ -158,7 +158,7 @@ public sealed class ConsumerTests
 
         // Assert
         var entry = Assert.Single(logger.Entries);
-        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Equal(LogLevel.Debug, entry.Level);
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public sealed class ConsumerTests
 
         // Assert
         var entry = Assert.Single(logger.Entries);
-        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Equal(LogLevel.Debug, entry.Level);
         Assert.Contains("Iniciado", entry.Message, StringComparison.Ordinal);
     }
 }
