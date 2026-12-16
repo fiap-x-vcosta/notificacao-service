@@ -123,6 +123,7 @@ public sealed class ConsumerTests
 
     [Theory]
     [InlineData(ProcessamentoStatus.Iniciado)]
+    [InlineData(ProcessamentoStatus.CriandoZip)]
     [InlineData(ProcessamentoStatus.Cancelado)]
     public async Task Processamento_IniciadoOuCancelado_Ignora(ProcessamentoStatus status)
     {
