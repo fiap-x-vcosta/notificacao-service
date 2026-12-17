@@ -2,7 +2,7 @@
 
 Serviço de notificação por e-mail (SendGrid) do sistema FIAP X. Org [`fiap-x-vcosta`](https://github.com/fiap-x-vcosta).
 
-Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs) — [ADR 005](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/005-sendgrid.md), [ADR 003](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/003-outbox-inbox.md).
+Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs) — [ADR 004](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/004-sendgrid.md), [ADR 003](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/003-outbox-inbox.md).
 
 ## Escopo
 

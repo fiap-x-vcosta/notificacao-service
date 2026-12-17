@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Restrições do projeto (`notificacao-service`)
 
-- Escopo: e-mail via SendGrid ([ADR 005](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/005-sendgrid.md)); consome `upload-video-atualizado` (falha) e `processamento-video-atualizado` (sucesso/falha); inbox/outbox de e-mail; resolve destinatário via `autenticacao`/`userId`; enriquece via SystemApi do `upload`; Cloud SQL.
+- Escopo: e-mail via SendGrid ([ADR 004](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/004-sendgrid.md)); consome `upload-video-atualizado` (falha) e `processamento-video-atualizado` (sucesso/falha); inbox/outbox de e-mail; resolve destinatário via `autenticacao`/`userId`; enriquece via SystemApi do `upload`; Cloud SQL.
 - Sem e-mail em cancelamento.
 - Sem smoke próprio — smoke via e2e.
 - Sem HTTPRoute público — ClusterIP; entrada externa só pelo `bff` (este serviço não atende o front).
