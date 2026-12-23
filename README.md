@@ -50,7 +50,7 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs) — [ADR 005](
 | `k8s/` | `notificacao-service` (API) + `notificacao-worker` (mesma imagem), ClusterIP, WI, HPA; sem HTTPRoute |
 | `Dockerfile` | BuildKit + secret `nuget_token`; `curl` para healthcheck, sem ffmpeg |
 | `docker-compose.yml` | Postgres + emulador Pub/Sub + api/worker (profile `app`) |
-| `.github/workflows/` | `ci-dotnet` + `ci-terraform`; `build-push`; `deploy` / `tf-apply` / `tf-destroy` manuais |
+| `.github/workflows/` | `ci-dotnet` + `ci-terraform` no PR; SonarCloud também no `push` da `main`; `build-push`; `deploy` / `tf-apply` / `tf-destroy` manuais |
 
 ## Infra (GCP)
 
